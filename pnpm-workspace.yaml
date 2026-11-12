@@ -1,0 +1,3 @@
+overrides:
+  # LOCAL ONLY: never commit; remove once @makerkit/handoff is published (kit DEC025)
+  "@makerkit/handoff": link:../makerkit/packages/handoff/dist

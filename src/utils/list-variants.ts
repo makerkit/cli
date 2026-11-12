@@ -10,6 +10,10 @@ export interface VariantInfo {
   database: string;
   auth: string;
   status: 'stable' | 'beta' | 'deprecated';
+  // the kit's engines.node, when makerkit_prerequisites checks it
+  node?: string;
+  // the kit's own setup after cloning (its MCP server's kit_setup)
+  setup?: string;
 }
 
 export const VARIANT_CATALOG: VariantInfo[] = [
@@ -83,10 +87,27 @@ export const VARIANT_CATALOG: VariantInfo[] = [
     auth: 'Better Auth',
     status: 'stable',
   },
+  {
+    id: 'void-cloudflare',
+    name: 'Void + Cloudflare',
+    description:
+      'Full-stack SaaS kit on Void Pages and Cloudflare Workers, set up and deployed by your coding agent',
+    repo: VARIANT_REPO_MAP['void-cloudflare'],
+    tech: ['Void', 'Cloudflare Workers', 'Drizzle', 'Tailwind CSS', 'shadcn/ui'],
+    database: 'PostgreSQL (Hyperdrive)',
+    auth: 'Better Auth',
+    status: 'beta',
+    node: '^24.22.0 || >=26.12.0',
+    setup: 'pnpm kit:setup',
+  },
 ];
 
 export interface ListVariantsResult {
   variants: VariantInfo[];
+}
+
+export function getVariantInfo(variant: Variant): VariantInfo {
+  return VARIANT_CATALOG.find((entry) => entry.id === variant)!;
 }
 
 export function listVariants(): ListVariantsResult {

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.2.0 - 2026-11-12
+
+- Add the Void kit (`void-cloudflare`, `makerkit/void-cloudflare-saas-kit`) to the catalog, upstream map and variant detection. It is a Vite+ workspace, not a Turbo monorepo, so it is detected before the `turbo` check; `makerkit project update` now works on it
+- Add `makerkit_prerequisites`: Node in the kit's range (catalog `node`), pnpm, Git, and GitHub access to the kit's private repository over SSH or the GitHub CLI. Read-only; a missing item is a step for the owner with a link
+- `makerkit_create_project` returns a `@makerkit/handoff` result (`refused` for a folder problem, `failed` naming the stage and the folder left on disk), sends progress per stage (download, install, mark) and stops the running `git`/`pnpm` when cancelled
+- Clone with the GitHub CLI (`gh repo clone`) when there is no SSH key but `gh` is signed in, instead of an HTTPS clone with no credentials
+- The MCP server never lets `git`, `gh` or `ssh` prompt (`GIT_TERMINAL_PROMPT=0`, SSH `BatchMode`, set once for the process): a missing credential fails fast instead of hanging a call. The interactive CLI keeps its prompts
+- Build `dist/console/mcp.mjs`: the MCP server with every dependency bundled and minified (about 730 kB), for the Makerkit Console
+- zod 4 and MCP SDK 1.32; depends on `@makerkit/handoff`
+
 ## 2.1.1 - 2026-08-13
 
 - Fix codemods being killed mid-run: the idle guard fired after 3s without output, which is shorter than a git clone, a `pnpm install` or a typecheck. Raised to 3 minutes, and the overall timeout to 15

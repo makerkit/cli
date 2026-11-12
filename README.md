@@ -85,6 +85,7 @@ This command pulls the latest changes from the official MakerKit repository into
 | Next.js Drizzle | `makerkit/next-drizzle-saas-kit-turbo` |
 | Next.js Prisma | `makerkit/next-prisma-saas-kit-turbo` |
 | React Router Supabase | `makerkit/react-router-supabase-saas-kit-turbo` |
+| Void + Cloudflare | `makerkit/void-cloudflare-saas-kit` |
 
 ## Plugins
 
@@ -158,6 +159,9 @@ The CLI ships an MCP server (`makerkit-cli-mcp`) that exposes plugin management 
 | Tool | Description |
 |------|-------------|
 | `makerkit_status` | Project introspection: variant, git status, registry config, installed plugins |
+| `makerkit_list_variants` | The kits a project can be created from |
+| `makerkit_prerequisites` | Whether this computer can create a kit: Node in the kit's range, pnpm, Git, GitHub access to the kit's repository (handoff result) |
+| `makerkit_create_project` | Clone a kit (SSH, else the GitHub CLI, else HTTPS), install it, mark it; progress and cancel (handoff result) |
 | `makerkit_list_plugins` | List available plugins with install status and metadata |
 | `makerkit_add_plugin` | Install a plugin (codemod, env vars, base version storage) |
 | `makerkit_init_registry` | Cache your GitHub username for registry auth |
@@ -165,6 +169,8 @@ The CLI ships an MCP server (`makerkit-cli-mcp`) that exposes plugin management 
 | `makerkit_apply_update` | Write AI-resolved files to disk and update base versions |
 | `makerkit_project_pull` | Pull upstream kit updates, returning conflict details (base/ours/theirs) for AI resolution |
 | `makerkit_project_resolve_conflicts` | Write AI-resolved conflict files, stage them, and complete the merge commit |
+
+Results of `makerkit_prerequisites` and `makerkit_create_project` follow the [`@makerkit/handoff`](https://github.com/makerkit/makerkit/tree/main/packages/handoff) contract: `status`, `steps`, `nextSteps` (who acts: agent or human), `summary`. `dist/console/mcp.mjs` is the same server as one file with every dependency inside, for the Makerkit Console to ship and run with `node`.
 
 ### Installation
 

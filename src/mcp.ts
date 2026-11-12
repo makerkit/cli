@@ -3,17 +3,24 @@ import path from 'path';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import type { ServerNotification, ServerRequest } from '@modelcontextprotocol/sdk/types.js';
+import { HandoffResultSchema, type HandoffResult } from '@makerkit/handoff';
+import { toToolResult } from '@makerkit/handoff/mcp';
 import { config } from 'dotenv';
-import { z } from 'zod/v3';
+import { z } from 'zod';
 
 import { addPlugin } from '@/src/utils/add-plugin';
 import { applyPluginUpdate } from '@/src/utils/apply-plugin-update';
 import { checkPluginUpdate } from '@/src/utils/check-plugin-update';
-import { createProject } from '@/src/utils/create-project';
+import type { CreateProgress } from '@/src/utils/create-project';
+import { createProjectHandoff } from '@/src/utils/create-project-handoff';
+import { NO_PROMPTS } from '@/src/utils/github-access';
 import { getProjectStatus } from '@/src/utils/get-project-status';
 import { initRegistry } from '@/src/utils/init-registry';
 import { listPlugins } from '@/src/utils/list-plugins';
 import { outdatedPlugins } from '@/src/utils/outdated-plugins';
+import { checkPrerequisites } from '@/src/utils/prerequisites';
 import { listVariants, VARIANT_CATALOG } from '@/src/utils/list-variants';
 import { projectPull } from '@/src/utils/project-pull';
 import { resolveConflicts } from '@/src/utils/resolve-conflicts';
@@ -69,55 +76,53 @@ server.registerTool(
   },
 );
 
+const VariantSchema = z
+  .enum(VARIANT_CATALOG.map((v) => v.id) as [Variant, ...Variant[]])
+  .describe('Kit variant');
+
+server.registerTool(
+  'makerkit_prerequisites',
+  {
+    description:
+      "Check this computer can create a MakerKit project: Node in the kit's range, pnpm, Git, and GitHub access (SSH or the GitHub CLI) to the kit's private repository. Read-only. Relay nextSteps with actor human to the owner, then call again.",
+    inputSchema: { variant: VariantSchema },
+    outputSchema: HandoffResultSchema,
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  async ({ variant }) => handoffResult(await checkPrerequisites({ variant })),
+);
+
 server.registerTool(
   'makerkit_create_project',
   {
     description:
-      'Create a new MakerKit project: clones the selected kit variant, installs dependencies, and writes a .makerkit/config.json marker file.',
+      'Create a new MakerKit project: clones the selected kit variant (SSH, else the GitHub CLI, else HTTPS), installs dependencies, and writes a .makerkit/config.json marker file. Sends progress notifications when given a progressToken; cancelling stops the running step and leaves the folder for the owner to remove.',
     inputSchema: {
-      variant: z
-        .enum(VARIANT_CATALOG.map((v) => v.id) as [Variant, ...Variant[]])
-        .describe('Kit variant to create'),
+      variant: VariantSchema,
       name: z.string().min(1).describe('Project directory name'),
       directory: z
         .string()
+        .refine((value) => path.isAbsolute(value), 'Must be an absolute path')
         .describe('Absolute path to the parent directory where the project will be created'),
       github_token: z
         .string()
         .optional()
         .describe('Optional GitHub PAT for HTTPS cloning (token is stripped from remote after clone)'),
     },
+    outputSchema: HandoffResultSchema,
+    annotations: { openWorldHint: true },
   },
-  async ({ variant, name, directory, github_token }) => {
-    try {
-      if (!path.isAbsolute(directory)) {
-        return errorContent(
-          `"directory" must be an absolute path. Received: "${directory}"`,
-        );
-      }
+  async ({ variant, name, directory, github_token }, extra) => {
+    const result = await createProjectHandoff({
+      variant,
+      name,
+      directory,
+      githubToken: github_token,
+      signal: extra.signal,
+      onProgress: progressOf(extra),
+    });
 
-      const result = await createProject({
-        variant,
-        name,
-        directory,
-        githubToken: github_token,
-      });
-
-      return textContent(
-        JSON.stringify(
-          {
-            success: result.success,
-            project_path: result.projectPath,
-            variant: result.variant,
-            message: result.message,
-          },
-          null,
-          2,
-        ),
-      );
-    } catch (error) {
-      return errorContent(error instanceof Error ? error.message : 'Unknown error');
-    }
+    return handoffResult(result, [github_token]);
   },
 );
 
@@ -404,7 +409,37 @@ server.registerTool(
   },
 );
 
+// the output form (defaults filled: every step has its actor) that the
+// declared outputSchema checks, with known secrets masked
+function handoffResult(result: HandoffResult, secrets: (string | undefined)[] = []) {
+  return toToolResult({
+    result: HandoffResultSchema.parse(result),
+    secrets: secrets.filter((secret) => secret !== undefined),
+  });
+}
+
+// MCP progress notifications for createProject's stages, when asked for
+function progressOf(extra: RequestHandlerExtra<ServerRequest, ServerNotification>) {
+  const token = extra._meta?.progressToken;
+
+  if (token === undefined) {
+    return undefined;
+  }
+
+  return ({ index, total, title }: CreateProgress) => {
+    void extra
+      .sendNotification({
+        method: 'notifications/progress',
+        params: { progressToken: token, progress: index, total, message: title },
+      })
+      .catch(() => undefined);
+  };
+}
+
 async function main() {
+  // nobody can answer a git, gh or ssh prompt over stdio
+  Object.assign(process.env, NO_PROMPTS);
+
   const transport = new StdioServerTransport();
 
   await server.connect(transport);

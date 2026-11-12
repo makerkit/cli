@@ -10,19 +10,21 @@ export const VARIANT_REPO_MAP: Record<Variant, string> = {
   'tanstack-supabase': 'makerkit/tanstack-supabase-saas-kit-turbo',
   'tanstack-drizzle': 'makerkit/tanstack-drizzle-saas-kit-turbo',
   'tanstack-prisma': 'makerkit/tanstack-prisma-saas-kit-turbo',
+  'void-cloudflare': 'makerkit/void-cloudflare-saas-kit',
 };
 
-function sshUrl(repo: string): string {
+export function sshUrl(repo: string): string {
   return `git@github.com:${repo}`;
 }
 
-function httpsUrl(repo: string): string {
+export function httpsUrl(repo: string): string {
   return `https://github.com/${repo}`;
 }
 
 export async function hasSshAccess(): Promise<boolean> {
   try {
-    await execaCommand('ssh -T git@github.com -o StrictHostKeyChecking=no', {
+    // BatchMode: no key means a fast "no", never a password prompt
+    await execaCommand('ssh -T git@github.com -o StrictHostKeyChecking=no -o BatchMode=yes', {
       timeout: 10_000,
     });
 

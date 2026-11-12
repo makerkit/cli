@@ -9,7 +9,8 @@ export type Variant =
   | 'react-router-supabase'
   | 'tanstack-supabase'
   | 'tanstack-drizzle'
-  | 'tanstack-prisma';
+  | 'tanstack-prisma'
+  | 'void-cloudflare';
 
 async function readDeps(
   pkgPath: string,
@@ -38,6 +39,12 @@ export async function detectVariant(): Promise<Variant> {
   }
 
   const rootDeps = await readDeps(rootPkgPath);
+  const webDeps = await readDeps(join(cwd, 'apps', 'web', 'package.json'));
+
+  // the Void kit is a Vite+ workspace, not a Turbo monorepo
+  if (webDeps['void']) {
+    return 'void-cloudflare';
+  }
 
   if (!rootDeps['turbo']) {
     throw new Error(
@@ -45,7 +52,6 @@ export async function detectVariant(): Promise<Variant> {
     );
   }
 
-  const webDeps = await readDeps(join(cwd, 'apps', 'web', 'package.json'));
   const dbDeps = await readDeps(
     join(cwd, 'packages', 'database', 'package.json'),
   );

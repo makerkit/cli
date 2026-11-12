@@ -5,9 +5,9 @@ import { VARIANT_REPO_MAP } from '@/src/utils/upstream';
 import { listVariants, VARIANT_CATALOG } from './list-variants';
 
 describe('listVariants', () => {
-  it('returns all 7 variants', () => {
+  it('returns all 8 variants', () => {
     const result = listVariants();
-    expect(result.variants).toHaveLength(7);
+    expect(result.variants).toHaveLength(8);
   });
 
   it('wraps VARIANT_CATALOG in a variants key', () => {
@@ -28,6 +28,7 @@ describe('VARIANT_CATALOG', () => {
       'tanstack-supabase',
       'tanstack-drizzle',
       'tanstack-prisma',
+      'void-cloudflare',
     ]);
   });
 
@@ -50,5 +51,16 @@ describe('VARIANT_CATALOG', () => {
 
   it.each(VARIANT_CATALOG)('$id has a valid status', (variant) => {
     expect(['stable', 'beta', 'deprecated']).toContain(variant.status);
+  });
+});
+
+describe('void-cloudflare', () => {
+  it('names the Void kit repo and its Node range', () => {
+    const voidKit = VARIANT_CATALOG.find((v) => v.id === 'void-cloudflare');
+
+    expect(voidKit).toMatchObject({
+      repo: 'makerkit/void-cloudflare-saas-kit',
+      node: '^24.22.0 || >=26.12.0',
+    });
   });
 });
