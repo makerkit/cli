@@ -32,6 +32,16 @@ describe('detectVariant', () => {
     await expect(detectVariant()).resolves.toBe('void-cloudflare');
   });
 
+  it('recognizes Internal Tools without relying on the project name', async () => {
+    writePkg('.', { 'vite-plus': 'catalog:' });
+    fs.outputJsonSync(join(root, 'apps/web/package.json'), {
+      dependencies: { '@kit/access': 'workspace:*' },
+      devDependencies: { void: 'catalog:' },
+    });
+
+    await expect(detectVariant()).resolves.toBe('internal-tools');
+  });
+
   it('still requires turbo for the other kits', async () => {
     writePkg('.', {});
     writePkg('apps/web', { 'drizzle-orm': '1.0.0' });

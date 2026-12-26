@@ -1,6 +1,6 @@
-# A CLI for the Makerkit SaaS Starter Kits
+# MakerKit CLI
 
-The CLI is a set of commands that help you manage your Makerkit SaaS Starter Kits.
+Create and manage MakerKit SaaS and internal tools projects.
 
 The CLI auto-detects whether you have SSH access to GitHub. If SSH is not available, it falls back to HTTPS URLs automatically.
 
@@ -33,7 +33,7 @@ Running the CLI without any arguments will display the help:
 ```
 Usage: makerkit [options] [command]
 
-Your SaaS Kit companion. Add plugins, manage migrations, and more.
+Create and manage MakerKit SaaS and internal tools projects.
 
 Options:
   display the version number  output the version number
@@ -60,6 +60,10 @@ pulling the starter kit from GitHub.
 
 The command will also install the dependencies.
 
+For private company apps with Cloudflare Access, select **Internal Tools** in
+`makerkit new` or use the MCP variant `internal-tools`. Run `pnpm kit:setup`
+from the new project directory to start the local database and app.
+
 ## Project
 
 The `project` command group helps you manage your MakerKit project.
@@ -85,7 +89,11 @@ This command pulls the latest changes from the official MakerKit repository into
 | Next.js Drizzle | `makerkit/next-drizzle-saas-kit-turbo` |
 | Next.js Prisma | `makerkit/next-prisma-saas-kit-turbo` |
 | React Router Supabase | `makerkit/react-router-supabase-saas-kit-turbo` |
+| TanStack Start Supabase | `makerkit/tanstack-supabase-saas-kit-turbo` |
+| TanStack Start Drizzle | `makerkit/tanstack-drizzle-saas-kit-turbo` |
+| TanStack Start Prisma | `makerkit/tanstack-prisma-saas-kit-turbo` |
 | Void + Cloudflare | `makerkit/void-cloudflare-saas-kit` |
+| Internal Tools (Void + Cloudflare) | `makerkit/void-internal-tools-kit` |
 
 ## Plugins
 

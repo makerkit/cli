@@ -19,7 +19,7 @@ async function main() {
   const program = new Command()
     .name('makerkit')
     .description(
-      'Your SaaS Kit companion. Add plugins, manage migrations, and more.'
+      'Create and manage MakerKit SaaS and internal tools projects.'
     )
     .version(CLI_VERSION, '-v, --version', 'display the version number');
 

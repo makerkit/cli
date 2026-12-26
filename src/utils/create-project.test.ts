@@ -116,6 +116,17 @@ describe('createProject', () => {
     ]);
   });
 
+  it('clones and records the Internal Tools repository', async () => {
+    freshTarget();
+    vi.mocked(githubAccess).mockResolvedValue({ via: 'ssh' });
+
+    await createProject({ ...OPTIONS, variant: 'internal-tools' });
+
+    const repo = 'makerkit/void-internal-tools-kit';
+    clonedWith('git', ['clone', `git@github.com:${repo}`, 'my-app']);
+    expect(writeMarkerFile).toHaveBeenCalledWith('/code/my-app', 'internal-tools', repo);
+  });
+
   it('falls back to HTTPS when no access was found', async () => {
     freshTarget();
     vi.mocked(githubAccess).mockResolvedValue({ via: 'none' });

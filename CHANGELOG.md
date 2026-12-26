@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.2.1 - 2026-12-26
+
+- Add the Internal Tools Kit (`internal-tools`, `makerkit/void-internal-tools-kit`) to `makerkit new` and MCP project creation, with prerequisite checks and `pnpm kit:setup` guidance
+- Detect Internal Tools projects by the Void web app's `@kit/access` dependency so `makerkit project update` uses the correct upstream even after a project is renamed
+- Add the `kanban` component for Next.js Supabase and Drizzle, both Void kits, and TanStack Start Supabase, Drizzle and Prisma
+
 ## 2.2.0 - 2026-11-12
 
 - Add the Void kit (`void-cloudflare`, `makerkit/void-cloudflare-saas-kit`) to the catalog, upstream map and variant detection. It is a Vite+ workspace, not a Turbo monorepo, so it is detected before the `turbo` check; `makerkit project update` now works on it

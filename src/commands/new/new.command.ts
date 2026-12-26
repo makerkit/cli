@@ -19,7 +19,7 @@ export const newCommand = new Command()
       {
         type: 'select',
         name: 'kit',
-        message: `Select the ${chalk.cyan(`SaaS Kit`)} you want to clone`,
+        message: `Select the ${chalk.cyan('kit')} you want to clone`,
         choices,
       },
       {
@@ -63,7 +63,9 @@ export const newCommand = new Command()
       spinner.succeed(`${result.message}`);
 
       console.log(
-        `You can now get started. Open the project in your IDE and read the README.md file for more information.`
+        selected.setup
+          ? `Run ${chalk.cyan(selected.setup)} in ${result.projectPath} to finish setup.`
+          : 'Open the project in your IDE and follow the README.md setup instructions.'
       );
     } catch (e) {
       console.error(e);

@@ -52,6 +52,22 @@ export interface PluginDefinition {
 }
 
 const DEFAULT_PLUGINS: Record<string, PluginDefinition> = {
+  kanban: {
+    name: 'Kanban',
+    id: 'kanban',
+    description: 'Controlled, paginated board for application records',
+    variants: Object.fromEntries(
+      [
+        'next-supabase',
+        'next-drizzle',
+        'tanstack-supabase',
+        'tanstack-drizzle',
+        'tanstack-prisma',
+        'void-cloudflare',
+        'internal-tools',
+      ].map((variant) => [variant, { path: 'packages/kanban', envVars: [] }]),
+    ),
+  },
   feedback: {
     name: 'Feedback',
     id: 'feedback',

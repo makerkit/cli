@@ -1,6 +1,8 @@
 import { dirname, join } from 'path';
 import fs from 'fs-extra';
 
+import { checkWorkspacePackage } from './workspace-package';
+
 export interface RegistryFile {
   path: string;
   content: string;
@@ -13,6 +15,7 @@ export interface RegistryItem {
   files: RegistryFile[];
   dependencies?: Record<string, string>;
   codemodVersion?: string;
+  meta?: { workspacePackage?: unknown };
 }
 
 export async function fetchRegistryItem(
@@ -49,12 +52,20 @@ export async function installRegistryFiles(
 ): Promise<RegistryItem> {
   const item = await fetchRegistryItem(variant, pluginId, username, majorVersion);
   const cwd = process.cwd();
+  const exclusive = item.meta?.workspacePackage !== undefined;
+  if (exclusive) {
+    await checkWorkspacePackage({ pluginId, variant, majorVersion, item });
+  }
 
   for (const file of item.files) {
     const targetPath = join(cwd, file.target);
 
     await fs.ensureDir(dirname(targetPath));
-    await fs.writeFile(targetPath, file.content);
+    if (exclusive) {
+      await fs.writeFile(targetPath, file.content, { flag: 'wx' });
+    } else {
+      await fs.writeFile(targetPath, file.content);
+    }
   }
 
   return item;
