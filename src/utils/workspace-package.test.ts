@@ -124,6 +124,7 @@ describe('workspace package installation', () => {
       'tanstack-supabase',
       'void-cloudflare',
     ] as const;
+    expect(registry.getPluginById('form-builder')).toBeUndefined();
     expect(registry.getPluginById('form-studio')).toBeUndefined();
     for (const id of ids) {
       const plugin = registry.validatePlugin(id, 'next-supabase');
