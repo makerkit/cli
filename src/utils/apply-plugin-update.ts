@@ -1,15 +1,12 @@
 import { dirname, join } from 'path';
-
-import fs from 'fs-extra';
-
-import { PluginRegistry, isTrackable } from '@/src/plugins-model';
+import { isTrackable, PluginRegistry } from '@/src/plugins-model';
 import { saveBaseVersions } from '@/src/utils/base-store';
 import { fetchRegistryItem } from '@/src/utils/install-registry-files';
-import {
-  cacheUsername,
-  getCachedUsername,
-} from '@/src/utils/username-cache';
+import { cacheUsername, getCachedUsername } from '@/src/utils/username-cache';
 import { validateProject } from '@/src/utils/workspace';
+import fs from 'fs-extra';
+
+import { installUiDependencies } from './ui-component';
 
 export interface ApplyPluginUpdateOptions {
   projectPath: string;
@@ -35,7 +32,7 @@ export type ApplyPluginUpdateResult =
   | { success: false; reason: string };
 
 export async function applyPluginUpdate(
-  options: ApplyPluginUpdateOptions,
+  options: ApplyPluginUpdateOptions
 ): Promise<ApplyPluginUpdateResult> {
   const { variant, majorVersion } = await validateProject();
 
@@ -61,9 +58,33 @@ export async function applyPluginUpdate(
     };
   }
 
-  const item = await fetchRegistryItem(variant, options.pluginId, username, majorVersion);
-  const remoteByPath = new Map(item.files.map((f) => [f.target, f.content]));
+  const item = await fetchRegistryItem(
+    variant,
+    options.pluginId,
+    username,
+    majorVersion
+  );
+  const remoteByPath = new Map(item.files.map((f) => [f.target, f]));
 
+  if (item.uiComponent) {
+    // A shared manifest/config may have changed since the preview. Never
+    // replace it with an older copy or accept a delete for another component.
+    for (const file of options.files) {
+      if (file.action === 'skip') continue;
+      const remote = remoteByPath.get(file.path);
+      if (
+        !remote ||
+        (remote.type === 'makerkit:shared' &&
+          (file.action !== 'write' || file.content !== remote.content))
+      ) {
+        return {
+          success: false,
+          reason:
+            'UI files changed. Check the plugin update again before applying it.',
+        };
+      }
+    }
+  }
   const cwd = process.cwd();
   const written: string[] = [];
   const skipped: string[] = [];
@@ -101,14 +122,21 @@ export async function applyPluginUpdate(
     }
 
     if (file.action !== 'delete') {
-      const remoteContent = remoteByPath.get(file.path);
-
-      if (remoteContent !== undefined) {
+      const remote = remoteByPath.get(file.path);
+      if (remote && remote.type !== 'makerkit:shared') {
         await saveBaseVersions(options.pluginId, [
-          { path: '', content: remoteContent, type: '', target: file.path },
+          { path: '', content: remote.content, type: '', target: file.path },
         ]);
       }
     }
+  }
+
+  if (
+    item.uiComponent &&
+    options.installDependencies !== false &&
+    written.includes('packages/ui/package.json')
+  ) {
+    await installUiDependencies();
   }
 
   return {

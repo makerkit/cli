@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 import type { RegistryItem } from './install-registry-files';
 
-const requirements = z.strictObject({
+export class MissingWorkspaceDependencyError extends Error {}
+
+export const requirements = z.strictObject({
   kits: z.record(z.string(), z.array(z.number().int().positive())),
   uiExports: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
   optimizeDeps: z.record(z.string(), z.array(z.string().min(1))).default({}),
@@ -11,7 +13,10 @@ const requirements = z.strictObject({
 
 const manifest = z.object({
   name: z.string().min(1),
-  exports: z.object({ '.': z.string().startsWith('./src/') }),
+  exports: z
+    .object({ '.': z.string().startsWith('./src/') })
+    .catchall(z.string()),
+  dependencies: z.record(z.string(), z.string()).optional(),
   peerDependencies: z.record(z.string(), z.string()).optional(),
 });
 
@@ -22,9 +27,9 @@ interface Options {
   item: RegistryItem;
 }
 
-// Workspace plugins own a single new package. Legacy multi-root plugins keep
-// their original registry layout and never enter this path.
-function readPackage(id: string, item: RegistryItem) {
+// The registry describes one source package. Validate every path before
+// mapping UI components into the host package or writing separate packages.
+export function readPackage(id: string, item: RegistryItem) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || item.name !== id) {
     throw new Error('Invalid workspace package id.');
   }
@@ -114,6 +119,28 @@ export async function checkWorkspacePackage({
   ) {
     throw new Error(
       `Existing ${pkg.name} files or dependency. Review the partial install before retrying.`
+    );
+  }
+
+  // A multi-plugin add runs in argument order. Check the actual packages
+  // before creating a dependent package that pnpm would be unable to link.
+  const siblings = z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/))
+    .parse(item.registryDependencies ?? []);
+  const missing: string[] = [];
+  for (const id of siblings) {
+    const path = `packages/${id}/package.json`;
+    const sibling = (await fs.pathExists(path))
+      ? await fs.readJson(path)
+      : null;
+    if (sibling?.name !== '@kit/' + id || !sibling.exports?.['.']) {
+      missing.push(id);
+    }
+  }
+  if (missing.length) {
+    throw new MissingWorkspaceDependencyError(
+      `Missing workspace packages for ${pluginId}: ${missing.join(', ')}. ` +
+        `Install dependencies first. See https://ui.makerkit.dev/docs/${pluginId}#with-makerkit`
     );
   }
 

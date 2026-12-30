@@ -23,6 +23,7 @@ export async function saveBaseVersions(
   const dir = basesDir(pluginId);
 
   for (const file of files) {
+    if (file.type === 'makerkit:shared') continue;
     const targetPath = join(dir, file.target);
 
     await fs.ensureDir(dirname(targetPath));

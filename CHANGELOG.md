@@ -2,11 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
-## 2.2.1 - 2026-12-26
+## 2.2.1 - 2026-12-30
 
 - Add the Internal Tools Kit (`internal-tools`, `makerkit/void-internal-tools-kit`) to `makerkit new` and MCP project creation, with prerequisite checks and `pnpm kit:setup` guidance
 - Detect Internal Tools projects by the Void web app's `@kit/access` dependency so `makerkit project update` uses the correct upstream even after a project is renamed
-- Add the `kanban` component for Next.js Supabase and Drizzle, both Void kits, and TanStack Start Supabase, Drizzle and Prisma
+- Include all 23 MakerKit UI components in the bundled plugin catalog across eight web kits, including Next.js Prisma.
+- Install new UI components in `packages/ui/src/plugins/<id>` and expose their entry points through `@kit/ui/plugins/<id>`. Existing standalone installs keep their original locations and imports.
+- Check required components, exports and dependencies before writing. Run one pnpm install for a batch of UI components.
 
 ## 2.2.0 - 2026-11-12
 

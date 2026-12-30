@@ -1,14 +1,13 @@
 import { join } from 'path';
-
 import {
-  PluginRegistry,
-  type PluginDefinition,
   getPath,
   isInstalled,
+  PluginRegistry,
+  type PluginDefinition,
 } from '@/src/plugins-model';
-import { getOrPromptUsername } from '@/src/utils/username-cache';
 import { fetchRegistryItem } from '@/src/utils/install-registry-files';
-import { type Variant, validateProject } from '@/src/utils/workspace';
+import { getOrPromptUsername } from '@/src/utils/username-cache';
+import { validateProject, type Variant } from '@/src/utils/workspace';
 import chalk from 'chalk';
 import { Command } from 'commander';
 import fs from 'fs-extra';
@@ -18,8 +17,14 @@ async function isOutdated(
   plugin: PluginDefinition,
   variant: Variant,
   username: string,
+  majorVersion?: number
 ): Promise<boolean> {
-  const item = await fetchRegistryItem(variant, plugin.id, username);
+  const item = await fetchRegistryItem(
+    variant,
+    plugin.id,
+    username,
+    majorVersion
+  );
   const cwd = process.cwd();
 
   for (const file of item.files) {
@@ -45,7 +50,7 @@ export function createOutdatedCommand(parentCommand: Command) {
     .description('Check installed plugins for updates.')
     .action(async () => {
       try {
-        const { variant } = await validateProject();
+        const { variant, majorVersion } = await validateProject();
         const registry = await PluginRegistry.load();
         const plugins = registry.getPluginsForVariant(variant);
 
@@ -65,14 +70,14 @@ export function createOutdatedCommand(parentCommand: Command) {
         const username = await getOrPromptUsername();
 
         const spinner = ora(
-          `Checking ${installed.length} plugin${installed.length > 1 ? 's' : ''} for updates...`,
+          `Checking ${installed.length} plugin${installed.length > 1 ? 's' : ''} for updates...`
         ).start();
 
         const outdated: PluginDefinition[] = [];
 
         for (const plugin of installed) {
           try {
-            if (await isOutdated(plugin, variant, username)) {
+            if (await isOutdated(plugin, variant, username, majorVersion)) {
               outdated.push(plugin);
             }
           } catch {
@@ -89,20 +94,20 @@ export function createOutdatedCommand(parentCommand: Command) {
 
         console.log(
           chalk.yellow(
-            `\n${outdated.length} plugin${outdated.length > 1 ? 's have' : ' has'} updates available:\n`,
-          ),
+            `\n${outdated.length} plugin${outdated.length > 1 ? 's have' : ' has'} updates available:\n`
+          )
         );
 
         for (const plugin of outdated) {
           const pluginPath = getPath(plugin, variant);
 
           console.log(
-            `  ${chalk.cyan(plugin.name)} ${chalk.gray(`(${plugin.id})`)}${pluginPath ? chalk.gray(` — ${pluginPath}`) : ''}`,
+            `  ${chalk.cyan(plugin.name)} ${chalk.gray(`(${plugin.id})`)}${pluginPath ? chalk.gray(` — ${pluginPath}`) : ''}`
           );
         }
 
         console.log(
-          `\nRun ${chalk.cyan('makerkit plugins diff <plugin-id>')} to see what changed.`,
+          `\nRun ${chalk.cyan('makerkit plugins diff <plugin-id>')} to see what changed.`
         );
       } catch (error) {
         const message =

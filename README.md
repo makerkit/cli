@@ -128,6 +128,24 @@ makerkit plugins add umami posthog feedback
 
 Running `plugins add` with no arguments shows a multi-select list of available plugins.
 
+### MakerKit UI
+
+The bundled catalog includes 23 [MakerKit UI components](https://ui.makerkit.dev/docs) for Next.js and TanStack Start with Supabase, Drizzle or Prisma, plus both Void kits. Run `makerkit plugins list` in your kit to check availability. Each new component lives in `packages/ui/src/plugins/<id>`. The CLI adds the public entry points and runtime dependencies to `packages/ui/package.json` and runs pnpm once for the batch. Your web app keeps its existing `@kit/ui` dependency.
+
+```ts
+import { KanbanBoard } from '@kit/ui/plugins/kanban';
+import { Calendar } from '@kit/ui/plugins/calendar';
+```
+
+Keep subpaths such as `@kit/ui/plugins/editor/render`. The original controls, including `@kit/ui/calendar`, keep their existing exports. Previously installed workspace packages keep their paths and imports on update. Install related components in the same layout.
+
+Follow the order in the component guide and omit packages already installed. For example, Inbox needs Editor and Approvals needs both Data Table and Properties.
+
+```sh
+makerkit plugins add editor inbox
+makerkit plugins add data-table properties approvals
+```
+
 ### Updating plugins
 
 ```

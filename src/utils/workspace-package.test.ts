@@ -28,6 +28,7 @@ const requirements = {
 };
 
 function registry(id: string, policy: unknown, ...paths: string[]) {
+  const registryDependencies = id === 'inbox' ? ['editor'] : [];
   const pkg = {
     name: '@kit/' + id,
     exports: { '.': './src/index.ts' },
@@ -41,6 +42,7 @@ function registry(id: string, policy: unknown, ...paths: string[]) {
     Response.json({
       name: id,
       files,
+      registryDependencies,
       meta: { workspacePackage: policy },
     })
   );
@@ -55,17 +57,28 @@ describe('workspace package installation', () => {
     vi.mocked(fs.readJson)
       .mockResolvedValueOnce({
         name: 'web',
-        dependencies: { react: 'catalog:', 'react-dom': 'catalog:' },
+        dependencies: {
+          '@kit/ui': 'workspace:*',
+          react: 'catalog:',
+          'react-dom': 'catalog:',
+        },
       })
       .mockResolvedValueOnce({ name: '@kit/ui', exports: ui });
     vi.mocked(fs.readFile)
       .mockResolvedValueOnce('packages/*')
       .mockResolvedValueOnce('packages/*/src/');
     vi.mocked(fs.readdir).mockResolvedValue([]);
-    vi.mocked(fs.lstat).mockResolvedValue({
-      isSymbolicLink: () => false,
-    } as Awaited<ReturnType<typeof fs.lstat>>);
-    vi.mocked(fs.pathExists).mockResolvedValue(true);
+
+    vi.mocked(fs.pathExists).mockImplementation(
+      async (path) => !String(path).endsWith('/package.json')
+    );
+    vi.mocked(fs.lstat).mockImplementation(async (path) => {
+      if (String(path).startsWith('packages/ui/src/plugins/'))
+        throw Object.assign(new Error(), { code: 'ENOENT' });
+      return { isSymbolicLink: () => false } as Awaited<
+        ReturnType<typeof fs.lstat>
+      >;
+    });
     registry('board', requirements);
   });
 
@@ -74,21 +87,65 @@ describe('workspace package installation', () => {
     vi.unstubAllEnvs();
   });
 
-  it('bundles the supported variants and keeps the editable package path', async () => {
+  it('bundles the public UI catalog for all eight web kits', async () => {
     const registry = await PluginRegistry.load();
-    const plugin = registry.validatePlugin('kanban', 'next-supabase');
-    expect(Object.keys(plugin.variants).sort()).toEqual([
+    const ids = [
+      'kanban',
+      'data-table',
+      'filters',
+      'entity-picker',
+      'properties',
+      'editor',
+      'inbox',
+      'file-manager',
+      'logic-engine',
+      'integration-center',
+      'document-builder',
+      'global-search',
+      'approvals',
+      'custom-dashboard',
+      'money-input',
+      'timeline',
+      'importer',
+      'calendar',
+      'metrics',
+      'notification-center',
+      'workflow-builder',
+      'forms',
+      'form-review',
+    ];
+    const variants = [
       'internal-tools',
       'next-drizzle',
+      'next-prisma',
       'next-supabase',
       'tanstack-drizzle',
       'tanstack-prisma',
       'tanstack-supabase',
       'void-cloudflare',
-    ]);
-    for (const config of Object.values(plugin.variants)) {
-      expect(config.path).toBe('packages/kanban');
+    ] as const;
+    expect(registry.getPluginById('form-studio')).toBeUndefined();
+    for (const id of ids) {
+      const plugin = registry.validatePlugin(id, 'next-supabase');
+      expect(plugin.id).toBe(id);
+      expect(Object.keys(plugin.variants).sort()).toEqual(variants);
+      for (const variant of variants) {
+        expect(plugin.variants[variant]).toEqual({
+          path: 'packages/ui/src/plugins/' + id,
+          envVars: [],
+        });
+      }
     }
+  });
+
+  it('checks the Next.js Prisma v2 stylesheet', async () => {
+    registry('kanban', { ...requirements, kits: { 'next-prisma': [2] } });
+    await installRegistryFiles('next-prisma', 'kanban', 'test', 2);
+    expect(fs.readFile).toHaveBeenCalledWith(
+      'apps/web/styles/globals.css',
+      'utf8'
+    );
+    expect(fs.writeFile).toHaveBeenCalledTimes(3);
   });
 
   it.each(['tanstack-supabase', 'tanstack-drizzle', 'tanstack-prisma'])(
@@ -97,14 +154,43 @@ describe('workspace package installation', () => {
       registry('kanban', { ...requirements, kits: { [variant]: [1] } });
       await installRegistryFiles(variant, 'kanban', 'test', 1);
 
-      expect(fs.readFile).toHaveBeenCalledWith('apps/web/src/styles.css', 'utf8');
+      expect(fs.readFile).toHaveBeenCalledWith(
+        'apps/web/src/styles.css',
+        'utf8'
+      );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        expect.stringContaining('packages/kanban/src/index.ts'),
+        expect.stringContaining('packages/ui/src/plugins/kanban/index.ts'),
         'fixture',
         { flag: 'wx' }
       );
     }
   );
+
+  it('checks sibling packages before writing Inbox', async () => {
+    registry('inbox', requirements);
+    vi.mocked(fs.readJson).mockResolvedValueOnce({
+      name: '@kit/other',
+      exports: { '.': './src/index.ts' },
+    });
+    await expect(
+      installRegistryFiles('next-supabase', 'inbox', 'test', 4)
+    ).rejects.toThrow('Missing UI component for inbox: editor');
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('accepts Inbox after Editor is installed', async () => {
+    registry('inbox', requirements);
+    vi.mocked(fs.readJson).mockResolvedValueOnce({
+      name: '@kit/ui',
+      exports: { './plugins/editor': './src/plugins/editor/index.ts' },
+    });
+    await installRegistryFiles('next-supabase', 'inbox', 'test', 4);
+    expect(fs.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('packages/ui/src/plugins/inbox/index.ts'),
+      'fixture',
+      { flag: 'wx' }
+    );
+  });
 
   it('uses exclusive writes for fresh workspace package files', async () => {
     await installRegistryFiles('next-supabase', 'board', 'test', 4);

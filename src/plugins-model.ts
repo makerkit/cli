@@ -3,6 +3,8 @@ import { join } from 'path';
 import fs from 'fs-extra';
 import invariant from 'tiny-invariant';
 
+import { installedUiComponent, isUiComponent } from './utils/ui-component';
+import { uiPlugins } from '@/src/ui-plugins';
 import { fetchPluginRegistry } from '@/src/utils/plugins-cache';
 import type { Variant } from '@/src/utils/workspace';
 
@@ -15,7 +17,8 @@ export interface EnvVar {
 export interface VariantConfig {
   envVars: EnvVar[];
   /**
-   * The plugin's own package, used to detect whether it is installed. Must be
+   * UI components use a source directory and an @kit/ui export.
+   * Other plugins use their package to detect installation. It must be
    * a library package — a directory with a `package.json` declaring both
    * `name` and `exports`.
    */
@@ -52,22 +55,7 @@ export interface PluginDefinition {
 }
 
 const DEFAULT_PLUGINS: Record<string, PluginDefinition> = {
-  kanban: {
-    name: 'Kanban',
-    id: 'kanban',
-    description: 'Controlled, paginated board for application records',
-    variants: Object.fromEntries(
-      [
-        'next-supabase',
-        'next-drizzle',
-        'tanstack-supabase',
-        'tanstack-drizzle',
-        'tanstack-prisma',
-        'void-cloudflare',
-        'internal-tools',
-      ].map((variant) => [variant, { path: 'packages/kanban', envVars: [] }]),
-    ),
-  },
+  ...uiPlugins,
   feedback: {
     name: 'Feedback',
     id: 'feedback',
@@ -508,7 +496,14 @@ export function getPath(
   plugin: PluginDefinition,
   variant: Variant,
 ): string | undefined {
-  return plugin.variants[variant]?.path;
+  const path = plugin.variants[variant]?.path;
+  if (path && isUiComponent(plugin.id)) {
+    const legacy = 'packages/' + plugin.id;
+    return fs.existsSync(join(legacy, 'package.json'))
+      ? legacy
+      : 'packages/ui/src/plugins/' + plugin.id;
+  }
+  return path;
 }
 
 /**
@@ -525,7 +520,8 @@ export function getPaths(
     return config.paths;
   }
 
-  return config?.path ? [config.path] : [];
+  const path = getPath(plugin,variant);
+  return path ? [path] : [];
 }
 
 /**
@@ -543,6 +539,9 @@ export async function isInstalled(
   variant: Variant,
 ): Promise<boolean> {
   const pluginPath = getPath(plugin, variant);
+  if (pluginPath?.startsWith('packages/ui/src/plugins/') && isUiComponent(plugin.id)) {
+    return installedUiComponent(plugin.id);
+  }
 
   if (!pluginPath) {
     return false;
