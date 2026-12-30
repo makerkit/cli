@@ -5,9 +5,9 @@ import { VARIANT_REPO_MAP } from '@/src/utils/upstream';
 import { listVariants, VARIANT_CATALOG } from './list-variants';
 
 describe('listVariants', () => {
-  it('returns all 8 variants', () => {
+  it('returns all registered variants', () => {
     const result = listVariants();
-    expect(result.variants).toHaveLength(8);
+    expect(result.variants).toHaveLength(Object.keys(VARIANT_REPO_MAP).length);
   });
 
   it('wraps VARIANT_CATALOG in a variants key', () => {
@@ -29,6 +29,7 @@ describe('VARIANT_CATALOG', () => {
       'tanstack-drizzle',
       'tanstack-prisma',
       'void-cloudflare',
+      'internal-tools',
     ]);
   });
 
@@ -51,6 +52,15 @@ describe('VARIANT_CATALOG', () => {
 
   it.each(VARIANT_CATALOG)('$id has a valid status', (variant) => {
     expect(['stable', 'beta', 'deprecated']).toContain(variant.status);
+  });
+});
+
+it('lists the Internal Tools prerequisites and setup', () => {
+  expect(VARIANT_CATALOG.find((v) => v.id === 'internal-tools')).toMatchObject({
+    repo: 'makerkit/void-internal-tools-kit',
+    auth: 'Cloudflare Access',
+    node: '^24.22.0 || >=26.12.0',
+    setup: 'pnpm kit:setup',
   });
 });
 

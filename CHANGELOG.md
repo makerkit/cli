@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.2.1 - 2026-12-30
+
+- Add the Internal Tools Kit (`internal-tools`, `makerkit/void-internal-tools-kit`) to `makerkit new` and MCP project creation, with prerequisite checks and `pnpm kit:setup` guidance
+- Detect Internal Tools projects by the Void web app's `@kit/access` dependency so `makerkit project update` uses the correct upstream even after a project is renamed
+- Include all 23 MakerKit UI components in the bundled plugin catalog across eight web kits, including Next.js Prisma.
+- Install new UI components in `packages/ui/src/plugins/<id>` and expose their entry points through `@kit/ui/plugins/<id>`. Existing standalone installs keep their original locations and imports.
+- Check required components, exports and dependencies before writing. Run one pnpm install for a batch of UI components.
+
 ## 2.2.0 - 2026-11-12
 
 - Add the Void kit (`void-cloudflare`, `makerkit/void-cloudflare-saas-kit`) to the catalog, upstream map and variant detection. It is a Vite+ workspace, not a Turbo monorepo, so it is detected before the `turbo` check; `makerkit project update` now works on it
@@ -77,6 +85,7 @@ All notable changes to this project will be documented in this file.
 Complete rewrite of the plugin system. Replaced git subtree distribution with a registry-based architecture using shadcn's JSON format and AST-powered codemods. Added a new `project update` command and MCP tools for pulling upstream kit updates with AI-assisted conflict resolution.
 
 ### New `project update` command
+
 - `project update` - Pull latest changes from the upstream MakerKit repository
 - Auto-detects kit variant and maps to the correct upstream repo
 - Detects SSH access to GitHub; falls back to HTTPS URLs when SSH is unavailable
@@ -85,6 +94,7 @@ Complete rewrite of the plugin system. Replaced git subtree distribution with a 
 - Reports merge conflicts with step-by-step resolution instructions
 
 ### New plugin commands
+
 - `plugins add [id...]` - Install one or more plugins (interactive multi-select when no arguments given)
 - `plugins update [id...]` - Update installed plugins with confirmation before overwriting modified files
 - `plugins outdated` - Check which installed plugins have newer versions available
@@ -93,6 +103,7 @@ Complete rewrite of the plugin system. Replaced git subtree distribution with a 
 - `plugins list` - List available and installed plugins with filesystem-based detection
 
 ### MCP tools
+
 - `makerkit_status` - Project introspection: variant, git status, registry config, installed plugins
 - `makerkit_list_plugins` - List available plugins with install status and metadata
 - `makerkit_add_plugin` - Install a plugin (codemod, env vars, base version storage)
@@ -103,6 +114,7 @@ Complete rewrite of the plugin system. Replaced git subtree distribution with a 
 - `makerkit_project_resolve_conflicts` - Write AI-resolved files, stage them, and complete the merge commit
 
 ### Architecture changes
+
 - Built custom file download orchestrator (shadcn CLI doesn't support nested file paths)
 - Plugin catalog fetched from remote registry with 1-hour local cache and bundled fallback
 - Variant auto-detection from `package.json` dependencies (Next.js Supabase, Drizzle, Prisma, React Router)
@@ -112,15 +124,18 @@ Complete rewrite of the plugin system. Replaced git subtree distribution with a 
 - SSH/HTTPS detection is now automatic across CLI and MCP tools
 
 ### Other changes
+
 - Added Next.js Drizzle and Prisma kits to `new` command
 - Removed deprecated commands: `blog`, `i18n`, `license`
 - Removed legacy git subtree install/update/service commands
 
 ## 1.3.14 - 2025-10-01
+
 - Added Signoz plugin
 - Added Paddle plugin
 
 ## 1.3.11 - 2024-08-16
+
 - Added analytics plugins to the Remix Supabase kit
 
 ## 1.3.10 - 2024-07-30
@@ -183,7 +198,8 @@ Complete rewrite of the plugin system. Replaced git subtree distribution with a 
 ## 1.2.6 - 2023-10-12
 
 - Added plugins to Remix Supabase kit
-- 
+-
+
 ## 1.2.5 - 2023-10-11
 
 - Added feedback plugin

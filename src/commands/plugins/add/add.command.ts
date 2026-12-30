@@ -1,6 +1,7 @@
 import { addPlugin } from '@/src/utils/add-plugin';
 import { isGitClean } from '@/src/utils/git';
 import { listPlugins } from '@/src/utils/list-plugins';
+import { installUiDependencies } from '@/src/utils/ui-component';
 import {
   clearCachedUsername,
   getOrPromptUsername,
@@ -23,8 +24,8 @@ export function createAddCommand(parentCommand: Command) {
         if (!gitClean) {
           console.error(
             chalk.red(
-              'Your git working directory has uncommitted changes. Please commit or stash them before adding a plugin.',
-            ),
+              'Your git working directory has uncommitted changes. Please commit or stash them before adding a plugin.'
+            )
           );
 
           process.exit(1);
@@ -32,7 +33,9 @@ export function createAddCommand(parentCommand: Command) {
 
         // 2. If no plugin IDs provided, show interactive selection
         if (!pluginIds || pluginIds.length === 0) {
-          const pluginsResult = await listPlugins({ projectPath: process.cwd() });
+          const pluginsResult = await listPlugins({
+            projectPath: process.cwd(),
+          });
           const available = pluginsResult.plugins.filter((p) => !p.installed);
 
           if (available.length === 0) {
@@ -50,7 +53,7 @@ export function createAddCommand(parentCommand: Command) {
             })),
           });
 
-          pluginIds = response.pluginIds as string[] | undefined ?? [];
+          pluginIds = (response.pluginIds as string[] | undefined) ?? [];
 
           if (pluginIds.length === 0) {
             return;
@@ -61,10 +64,9 @@ export function createAddCommand(parentCommand: Command) {
         let username = await getOrPromptUsername();
 
         // 4. Install each plugin
+        let needsUiInstall = false;
         for (const pluginId of pluginIds) {
-          console.log(
-            `\nInstalling ${chalk.cyan(pluginId)}...\n`,
-          );
+          console.log(`\nInstalling ${chalk.cyan(pluginId)}...\n`);
 
           const filesSpinner = ora('Installing plugin...').start();
 
@@ -76,6 +78,7 @@ export function createAddCommand(parentCommand: Command) {
               pluginId,
               githubUsername: username,
               skipGitCheck: true,
+              deferUiInstall: true,
               onBeforeCodemod: () => filesSpinner.stop(),
               onAfterCodemod: () => filesSpinner.start('Installing plugin...'),
             });
@@ -86,7 +89,7 @@ export function createAddCommand(parentCommand: Command) {
             clearCachedUsername();
 
             console.log(
-              chalk.yellow('\nRetrying with a different username...\n'),
+              chalk.yellow('\nRetrying with a different username...\n')
             );
 
             username = await getOrPromptUsername();
@@ -99,20 +102,26 @@ export function createAddCommand(parentCommand: Command) {
                 pluginId,
                 githubUsername: username,
                 skipGitCheck: true,
+                deferUiInstall: true,
                 onBeforeCodemod: () => retrySpinner.stop(),
-                onAfterCodemod: () => retrySpinner.start('Installing plugin...'),
+                onAfterCodemod: () =>
+                  retrySpinner.start('Installing plugin...'),
               });
             } catch (retryError) {
               retrySpinner.fail('Failed to install plugin.');
 
               const message =
-                retryError instanceof Error ? retryError.message : 'Unknown error';
+                retryError instanceof Error
+                  ? retryError.message
+                  : 'Unknown error';
 
-              console.error(chalk.red(`\nError installing "${pluginId}": ${message}`));
+              console.error(
+                chalk.red(`\nError installing "${pluginId}": ${message}`)
+              );
               console.log(
                 chalk.yellow(
-                  '\nTo revert changes, run: git checkout . && git clean -fd',
-                ),
+                  '\nTo revert changes, run: git checkout . && git clean -fd'
+                )
               );
 
               process.exit(1);
@@ -135,25 +144,28 @@ export function createAddCommand(parentCommand: Command) {
             console.error(chalk.red(`\n${result.reason}`));
             console.log(
               chalk.yellow(
-                '\nTo revert changes, run: git checkout . && git clean -fd',
-              ),
+                '\nTo revert changes, run: git checkout . && git clean -fd'
+              )
             );
 
             process.exit(1);
           }
 
+          needsUiInstall ||= !!result.needsUiInstall;
           if (result.codemodWarning) {
             filesSpinner.warn(
-              `${result.pluginName} installed with warnings — some automated steps may not have completed.`,
+              `${result.pluginName} installed with warnings — some automated steps may not have completed.`
             );
             console.log(chalk.yellow(`\n${result.codemodWarning}`));
             console.log(
               chalk.yellow(
-                '\nPlugin files were written successfully. Review the changes with `git diff` and complete any missing steps manually.',
-              ),
+                '\nPlugin files were written successfully. Review the changes with `git diff` and complete any missing steps manually.'
+              )
             );
           } else if (filesSpinner.isSpinning) {
-            filesSpinner.succeed(`${result.pluginName} installed successfully!`);
+            filesSpinner.succeed(
+              `${result.pluginName} installed successfully!`
+            );
           }
 
           if (result.envVars.length > 0) {
@@ -161,7 +173,7 @@ export function createAddCommand(parentCommand: Command) {
 
             for (const envVar of result.envVars) {
               console.log(
-                `  ${chalk.cyan(envVar.key)} - ${envVar.description}`,
+                `  ${chalk.cyan(envVar.key)} - ${envVar.description}`
               );
             }
           }
@@ -172,32 +184,36 @@ export function createAddCommand(parentCommand: Command) {
           }
         }
 
+        if (needsUiInstall) {
+          await installUiDependencies();
+        }
+
         // 5. Post-install warnings
         console.log('');
         console.log(chalk.yellow('Important:'));
         console.log(
           chalk.yellow(
-            '  This plugin was installed using an automated migration.',
-          ),
+            '  This plugin was installed using an automated migration.'
+          )
         );
         console.log(
           chalk.yellow(
-            '  Please review the changes manually and test thoroughly before committing.',
-          ),
+            '  Please review the changes manually and test thoroughly before committing.'
+          )
         );
         console.log('');
         console.log(chalk.white('Tips:'));
         console.log(
-          `  ${chalk.gray('-')} Run ${chalk.cyan('git diff')} to review all changes made by the migration.`,
+          `  ${chalk.gray('-')} Run ${chalk.cyan('git diff')} to review all changes made by the migration.`
         );
         console.log(
-          `  ${chalk.gray('-')} Use an AI assistant (e.g. Claude) as a first pass to review the diff for issues.`,
+          `  ${chalk.gray('-')} Use an AI assistant (e.g. Claude) as a first pass to review the diff for issues.`
         );
         console.log(
-          `  ${chalk.gray('-')} Run your test suite and verify the app builds before committing.`,
+          `  ${chalk.gray('-')} Run your test suite and verify the app builds before committing.`
         );
         console.log(
-          `  ${chalk.gray('-')} To undo all changes: ${chalk.cyan('git checkout . && git clean -fd')}`,
+          `  ${chalk.gray('-')} To undo all changes: ${chalk.cyan('git checkout . && git clean -fd')}`
         );
         console.log('');
       } catch (error) {
@@ -207,8 +223,8 @@ export function createAddCommand(parentCommand: Command) {
         console.error(chalk.red(`Error: ${message}`));
         console.log(
           chalk.yellow(
-            '\nTo revert changes, run: git checkout . && git clean -fd',
-          ),
+            '\nTo revert changes, run: git checkout . && git clean -fd'
+          )
         );
 
         process.exit(1);

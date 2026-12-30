@@ -1,3 +1,18 @@
+import { getEnvVars, isInstalled, PluginRegistry } from '@/src/plugins-model';
+import { addPlugin } from '@/src/utils/add-plugin';
+import { saveBaseVersions } from '@/src/utils/base-store';
+import { appendEnvVars } from '@/src/utils/env-vars';
+import { isGitClean } from '@/src/utils/git';
+import { installRegistryFiles } from '@/src/utils/install-registry-files';
+import { runCodemod } from '@/src/utils/run-codemod';
+import {
+  MOCK_PLUGIN,
+  MOCK_SELF_DISTRIBUTING_PLUGIN,
+  mocks,
+} from '@/src/utils/test-helpers';
+import { cacheUsername, getCachedUsername } from '@/src/utils/username-cache';
+import { validateProject } from '@/src/utils/workspace';
+import { MissingWorkspaceDependencyError } from '@/src/utils/workspace-package';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/src/plugins-model', () => ({
@@ -35,21 +50,6 @@ vi.mock('@/src/utils/env-vars', () => ({
   appendEnvVars: vi.fn(),
 }));
 
-import { getEnvVars, isInstalled, PluginRegistry } from '@/src/plugins-model';
-import { addPlugin } from '@/src/utils/add-plugin';
-import { saveBaseVersions } from '@/src/utils/base-store';
-import { appendEnvVars } from '@/src/utils/env-vars';
-import { isGitClean } from '@/src/utils/git';
-import { installRegistryFiles } from '@/src/utils/install-registry-files';
-import { runCodemod } from '@/src/utils/run-codemod';
-import {
-  MOCK_PLUGIN,
-  MOCK_SELF_DISTRIBUTING_PLUGIN,
-  mocks,
-} from '@/src/utils/test-helpers';
-import { cacheUsername, getCachedUsername } from '@/src/utils/username-cache';
-import { validateProject } from '@/src/utils/workspace';
-
 describe('addPlugin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -58,7 +58,10 @@ describe('addPlugin', () => {
   it('returns failure when git is dirty', async () => {
     mocks.mockGitClean(isGitClean, false);
 
-    const result = await addPlugin({ projectPath: '/fake', pluginId: 'feedback' });
+    const result = await addPlugin({
+      projectPath: '/fake',
+      pluginId: 'feedback',
+    });
 
     expect(result.success).toBe(false);
 
@@ -72,7 +75,10 @@ describe('addPlugin', () => {
     mocks.mockValidProject(validateProject);
     mocks.mockUsername(getCachedUsername, undefined);
 
-    const result = await addPlugin({ projectPath: '/fake', pluginId: 'feedback' });
+    const result = await addPlugin({
+      projectPath: '/fake',
+      pluginId: 'feedback',
+    });
 
     expect(result.success).toBe(false);
 
@@ -85,10 +91,15 @@ describe('addPlugin', () => {
     mocks.mockGitClean(isGitClean, true);
     mocks.mockValidProject(validateProject);
     mocks.mockUsername(getCachedUsername, 'user');
-    mocks.mockPluginRegistry(PluginRegistry.load, { validatePlugin: MOCK_PLUGIN });
+    mocks.mockPluginRegistry(PluginRegistry.load, {
+      validatePlugin: MOCK_PLUGIN,
+    });
     vi.mocked(isInstalled).mockResolvedValue(true);
 
-    const result = await addPlugin({ projectPath: '/fake', pluginId: 'feedback' });
+    const result = await addPlugin({
+      projectPath: '/fake',
+      pluginId: 'feedback',
+    });
 
     expect(result.success).toBe(false);
 
@@ -97,17 +108,74 @@ describe('addPlugin', () => {
     }
   });
 
+  it('reports missing UI packages without saving bases or running a codemod', async () => {
+    mocks.mockGitClean(isGitClean, true);
+    mocks.mockValidProject(validateProject);
+    mocks.mockUsername(getCachedUsername, 'user');
+    mocks.mockPluginRegistry(PluginRegistry.load);
+    vi.mocked(isInstalled).mockResolvedValue(false);
+    vi.mocked(installRegistryFiles).mockRejectedValueOnce(
+      new MissingWorkspaceDependencyError('Missing Editor')
+    );
+
+    const result = await addPlugin({ projectPath: '/fake', pluginId: 'inbox' });
+    expect(result).toEqual({ success: false, reason: 'Missing Editor' });
+    expect(saveBaseVersions).not.toHaveBeenCalled();
+    expect(runCodemod).not.toHaveBeenCalled();
+  });
+
+  it('skips the standalone workspace codemod for a UI component', async () => {
+    mocks.mockGitClean(isGitClean, true);
+    mocks.mockValidProject(validateProject);
+    mocks.mockUsername(getCachedUsername, 'user');
+    mocks.mockPluginRegistry(PluginRegistry.load, {
+      validatePlugin: { ...MOCK_PLUGIN, id: 'kanban' },
+    });
+    vi.mocked(isInstalled).mockResolvedValue(false);
+    vi.mocked(installRegistryFiles).mockResolvedValueOnce({
+      name: 'kanban',
+      uiComponent: true,
+      files: [
+        {
+          type: 'makerkit:shared',
+          path: '',
+          target: 'packages/ui/package.json',
+          content: '{}',
+        },
+      ],
+    });
+    const result = await addPlugin({
+      projectPath: '/fake',
+      pluginId: 'kanban',
+      deferUiInstall: true,
+    });
+    expect(result).toMatchObject({
+      success: true,
+      needsUiInstall: true,
+      postInstallMessage: expect.stringContaining('@kit/ui/plugins/kanban'),
+    });
+    expect(runCodemod).not.toHaveBeenCalled();
+  });
+
   it('returns success with warning when codemod fails', async () => {
     mocks.mockGitClean(isGitClean, true);
     mocks.mockValidProject(validateProject);
     mocks.mockUsername(getCachedUsername, 'user');
-    mocks.mockPluginRegistry(PluginRegistry.load, { validatePlugin: MOCK_PLUGIN });
+    mocks.mockPluginRegistry(PluginRegistry.load, {
+      validatePlugin: MOCK_PLUGIN,
+    });
     vi.mocked(isInstalled).mockResolvedValue(false);
     mocks.mockInstallRegistryFiles(installRegistryFiles);
-    vi.mocked(runCodemod).mockResolvedValue({ success: false, output: 'codemod error' });
+    vi.mocked(runCodemod).mockResolvedValue({
+      success: false,
+      output: 'codemod error',
+    });
     vi.mocked(getEnvVars).mockReturnValue([]);
 
-    const result = await addPlugin({ projectPath: '/fake', pluginId: 'feedback' });
+    const result = await addPlugin({
+      projectPath: '/fake',
+      pluginId: 'feedback',
+    });
 
     expect(result.success).toBe(true);
 
@@ -121,9 +189,13 @@ describe('addPlugin', () => {
     mocks.mockGitClean(isGitClean, true);
     mocks.mockValidProject(validateProject);
     mocks.mockUsername(getCachedUsername, 'user');
-    mocks.mockPluginRegistry(PluginRegistry.load, { validatePlugin: MOCK_PLUGIN });
+    mocks.mockPluginRegistry(PluginRegistry.load, {
+      validatePlugin: MOCK_PLUGIN,
+    });
     vi.mocked(isInstalled).mockResolvedValue(false);
-    mocks.mockInstallRegistryFiles(installRegistryFiles, [{ path: 'a', content: 'b', type: 'file', target: 'c' }]);
+    mocks.mockInstallRegistryFiles(installRegistryFiles, [
+      { path: 'a', content: 'b', type: 'file', target: 'c' },
+    ]);
     vi.mocked(runCodemod).mockResolvedValue({ success: true, output: 'done' });
     vi.mocked(getEnvVars).mockReturnValue([
       { key: 'FEEDBACK_KEY', description: 'Key' },
@@ -139,7 +211,9 @@ describe('addPlugin', () => {
 
     if (result.success) {
       expect(result.pluginName).toBe('Feedback');
-      expect(result.envVars).toEqual([{ key: 'FEEDBACK_KEY', description: 'Key' }]);
+      expect(result.envVars).toEqual([
+        { key: 'FEEDBACK_KEY', description: 'Key' },
+      ]);
       expect(result.postInstallMessage).toBe('Run migrations');
     }
 
@@ -173,7 +247,9 @@ describe('addPlugin', () => {
     mocks.mockGitClean(isGitClean, false);
     mocks.mockValidProject(validateProject);
     mocks.mockUsername(getCachedUsername, 'user');
-    mocks.mockPluginRegistry(PluginRegistry.load, { validatePlugin: MOCK_PLUGIN });
+    mocks.mockPluginRegistry(PluginRegistry.load, {
+      validatePlugin: MOCK_PLUGIN,
+    });
     vi.mocked(isInstalled).mockResolvedValue(false);
     mocks.mockInstallRegistryFiles(installRegistryFiles);
     vi.mocked(runCodemod).mockResolvedValue({ success: true, output: 'done' });

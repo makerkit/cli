@@ -1,6 +1,6 @@
-# A CLI for the Makerkit SaaS Starter Kits
+# MakerKit CLI
 
-The CLI is a set of commands that help you manage your Makerkit SaaS Starter Kits.
+Create and manage MakerKit SaaS and internal tools projects.
 
 The CLI auto-detects whether you have SSH access to GitHub. If SSH is not available, it falls back to HTTPS URLs automatically.
 
@@ -33,7 +33,7 @@ Running the CLI without any arguments will display the help:
 ```
 Usage: makerkit [options] [command]
 
-Your SaaS Kit companion. Add plugins, manage migrations, and more.
+Create and manage MakerKit SaaS and internal tools projects.
 
 Options:
   display the version number  output the version number
@@ -60,6 +60,10 @@ pulling the starter kit from GitHub.
 
 The command will also install the dependencies.
 
+For private company apps with Cloudflare Access, select **Internal Tools** in
+`makerkit new` or use the MCP variant `internal-tools`. Run `pnpm kit:setup`
+from the new project directory to start the local database and app.
+
 ## Project
 
 The `project` command group helps you manage your MakerKit project.
@@ -85,7 +89,11 @@ This command pulls the latest changes from the official MakerKit repository into
 | Next.js Drizzle | `makerkit/next-drizzle-saas-kit-turbo` |
 | Next.js Prisma | `makerkit/next-prisma-saas-kit-turbo` |
 | React Router Supabase | `makerkit/react-router-supabase-saas-kit-turbo` |
+| TanStack Start Supabase | `makerkit/tanstack-supabase-saas-kit-turbo` |
+| TanStack Start Drizzle | `makerkit/tanstack-drizzle-saas-kit-turbo` |
+| TanStack Start Prisma | `makerkit/tanstack-prisma-saas-kit-turbo` |
 | Void + Cloudflare | `makerkit/void-cloudflare-saas-kit` |
+| Internal Tools (Void + Cloudflare) | `makerkit/void-internal-tools-kit` |
 
 ## Plugins
 
@@ -119,6 +127,24 @@ makerkit plugins add umami posthog feedback
 ```
 
 Running `plugins add` with no arguments shows a multi-select list of available plugins.
+
+### MakerKit UI
+
+The bundled catalog includes 23 [MakerKit UI components](https://ui.makerkit.dev/docs) for Next.js and TanStack Start with Supabase, Drizzle or Prisma, plus both Void kits. Run `makerkit plugins list` in your kit to check availability. Each new component lives in `packages/ui/src/plugins/<id>`. The CLI adds the public entry points and runtime dependencies to `packages/ui/package.json` and runs pnpm once for the batch. Your web app keeps its existing `@kit/ui` dependency.
+
+```ts
+import { KanbanBoard } from '@kit/ui/plugins/kanban';
+import { Calendar } from '@kit/ui/plugins/calendar';
+```
+
+Keep subpaths such as `@kit/ui/plugins/editor/render`. The original controls, including `@kit/ui/calendar`, keep their existing exports. Previously installed workspace packages keep their paths and imports on update. Install related components in the same layout.
+
+Follow the order in the component guide and omit packages already installed. For example, Inbox needs Editor and Approvals needs both Data Table and Properties.
+
+```sh
+makerkit plugins add editor inbox
+makerkit plugins add data-table properties approvals
+```
 
 ### Updating plugins
 

@@ -1,12 +1,9 @@
 import { dirname, join } from 'path';
-
-import {
-  PluginRegistry,
-  isInstalled,
-} from '@/src/plugins-model';
+import { isInstalled, PluginRegistry } from '@/src/plugins-model';
 import { saveBaseVersions } from '@/src/utils/base-store';
-import { getOrPromptUsername } from '@/src/utils/username-cache';
 import { fetchRegistryItem } from '@/src/utils/install-registry-files';
+import { installUiDependencies } from '@/src/utils/ui-component';
+import { getOrPromptUsername } from '@/src/utils/username-cache';
 import { validateProject } from '@/src/utils/workspace';
 import chalk from 'chalk';
 import { Command } from 'commander';
@@ -50,7 +47,7 @@ export function createUpdateCommand(parentCommand: Command) {
             })),
           });
 
-          pluginIds = response.pluginIds as string[] | undefined ?? [];
+          pluginIds = (response.pluginIds as string[] | undefined) ?? [];
 
           if (pluginIds.length === 0) {
             return;
@@ -65,19 +62,27 @@ export function createUpdateCommand(parentCommand: Command) {
           if (!(await isInstalled(plugin, variant))) {
             console.log(
               chalk.yellow(
-                `Plugin "${plugin.name}" is not installed. Use "plugins add ${pluginId}" to install it.`,
-              ),
+                `Plugin "${plugin.name}" is not installed. Use "plugins add ${pluginId}" to install it.`
+              )
             );
 
             continue;
           }
 
-          const spinner = ora(`Fetching latest ${plugin.name} files...`).start();
-          const item = await fetchRegistryItem(variant, pluginId, username, majorVersion);
+          const spinner = ora(
+            `Fetching latest ${plugin.name} files...`
+          ).start();
+          const item = await fetchRegistryItem(
+            variant,
+            pluginId,
+            username,
+            majorVersion
+          );
           spinner.succeed(`Fetched latest ${plugin.name} files.`);
 
           const cwd = process.cwd();
           const modifiedFiles: string[] = [];
+          const shared = new Map<string, string>();
 
           for (const file of item.files) {
             const localPath = join(cwd, file.target);
@@ -85,9 +90,13 @@ export function createUpdateCommand(parentCommand: Command) {
             if (await fs.pathExists(localPath)) {
               const localContent = await fs.readFile(localPath, 'utf-8');
 
+              if (item.uiComponent && file.type === 'makerkit:shared')
+                shared.set(file.target, localContent);
               if (localContent !== file.content) {
                 modifiedFiles.push(file.target);
               }
+            } else {
+              modifiedFiles.push(file.target);
             }
           }
 
@@ -98,8 +107,8 @@ export function createUpdateCommand(parentCommand: Command) {
 
           console.log(
             chalk.yellow(
-              `\n${modifiedFiles.length} file${modifiedFiles.length > 1 ? 's' : ''} will be overwritten:`,
-            ),
+              `\n${modifiedFiles.length} file${modifiedFiles.length > 1 ? 's' : ''} will be overwritten:`
+            )
           );
 
           for (const file of modifiedFiles) {
@@ -118,6 +127,12 @@ export function createUpdateCommand(parentCommand: Command) {
             continue;
           }
 
+          for (const [path, original] of shared) {
+            if ((await fs.readFile(path, 'utf8')) !== original)
+              throw new Error(
+                path + ' changed during the update. Review it and retry.'
+              );
+          }
           const writeSpinner = ora(`Updating ${plugin.name}...`).start();
 
           for (const file of item.files) {
@@ -128,6 +143,11 @@ export function createUpdateCommand(parentCommand: Command) {
           }
 
           await saveBaseVersions(pluginId, item.files);
+          if (
+            item.uiComponent &&
+            modifiedFiles.includes('packages/ui/package.json')
+          )
+            await installUiDependencies();
 
           writeSpinner.succeed(`${plugin.name} updated.`);
         }

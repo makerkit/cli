@@ -10,7 +10,8 @@ export type Variant =
   | 'tanstack-supabase'
   | 'tanstack-drizzle'
   | 'tanstack-prisma'
-  | 'void-cloudflare';
+  | 'void-cloudflare'
+  | 'internal-tools';
 
 async function readDeps(
   pkgPath: string,
@@ -41,9 +42,9 @@ export async function detectVariant(): Promise<Variant> {
   const rootDeps = await readDeps(rootPkgPath);
   const webDeps = await readDeps(join(cwd, 'apps', 'web', 'package.json'));
 
-  // the Void kit is a Vite+ workspace, not a Turbo monorepo
+  // Both Void kits use Vite+. Internal Tools uses Cloudflare Access.
   if (webDeps['void']) {
-    return 'void-cloudflare';
+    return webDeps['@kit/access'] ? 'internal-tools' : 'void-cloudflare';
   }
 
   if (!rootDeps['turbo']) {

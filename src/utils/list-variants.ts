@@ -100,6 +100,19 @@ export const VARIANT_CATALOG: VariantInfo[] = [
     node: '^24.22.0 || >=26.12.0',
     setup: 'pnpm kit:setup',
   },
+  {
+    id: 'internal-tools',
+    name: 'Internal Tools (Void + Cloudflare)',
+    description:
+      'Private company apps with team permissions, background jobs and an admin console',
+    repo: VARIANT_REPO_MAP['internal-tools'],
+    tech: ['Void', 'Cloudflare Workers', 'Drizzle', 'Tailwind CSS', 'shadcn/ui'],
+    database: 'PostgreSQL (Hyperdrive)',
+    auth: 'Cloudflare Access',
+    status: 'stable',
+    node: '^24.22.0 || >=26.12.0',
+    setup: 'pnpm kit:setup',
+  },
 ];
 
 export interface ListVariantsResult {

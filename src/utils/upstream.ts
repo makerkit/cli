@@ -10,6 +10,7 @@ export const VARIANT_REPO_MAP: Record<Variant, string> = {
   'tanstack-supabase': 'makerkit/tanstack-supabase-saas-kit-turbo',
   'tanstack-drizzle': 'makerkit/tanstack-drizzle-saas-kit-turbo',
   'tanstack-prisma': 'makerkit/tanstack-prisma-saas-kit-turbo',
+  'internal-tools': 'makerkit/void-internal-tools-kit',
   'void-cloudflare': 'makerkit/void-cloudflare-saas-kit',
 };
 

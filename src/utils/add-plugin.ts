@@ -1,23 +1,20 @@
-import {
-  PluginRegistry,
-  getEnvVars,
-  isInstalled,
-} from '@/src/plugins-model';
+import { getEnvVars, isInstalled, PluginRegistry } from '@/src/plugins-model';
 import { saveBaseVersions } from '@/src/utils/base-store';
 import { isGitClean } from '@/src/utils/git';
 import { installRegistryFiles } from '@/src/utils/install-registry-files';
 import { runCodemod } from '@/src/utils/run-codemod';
-import {
-  cacheUsername,
-  getCachedUsername,
-} from '@/src/utils/username-cache';
+import { cacheUsername, getCachedUsername } from '@/src/utils/username-cache';
 import { validateProject } from '@/src/utils/workspace';
+import { MissingWorkspaceDependencyError } from '@/src/utils/workspace-package';
+
+import { installUiDependencies } from './ui-component';
 
 export interface AddPluginOptions {
   projectPath: string;
   pluginId: string;
   githubUsername?: string;
   skipGitCheck?: boolean;
+  deferUiInstall?: boolean;
   onBeforeCodemod?: () => void;
   onAfterCodemod?: () => void;
 }
@@ -31,12 +28,13 @@ export type AddPluginResult =
       envVars: { key: string; description: string }[];
       postInstallMessage: string | null;
       codemodOutput: string;
+      needsUiInstall?: boolean;
       codemodWarning?: string;
     }
   | { success: false; reason: string };
 
 export async function addPlugin(
-  options: AddPluginOptions,
+  options: AddPluginOptions
 ): Promise<AddPluginResult> {
   if (!options.skipGitCheck) {
     const gitClean = await isGitClean();
@@ -79,20 +77,60 @@ export async function addPlugin(
   let codemodVersion: string | undefined;
 
   if (!plugin.selfDistributing) {
-    const item = await installRegistryFiles(
-      variant,
-      options.pluginId,
-      username,
-      majorVersion,
-    );
+    let item;
+    try {
+      item = await installRegistryFiles(
+        variant,
+        options.pluginId,
+        username,
+        majorVersion
+      );
+    } catch (error) {
+      // A different GitHub username cannot fix missing local packages.
+      if (error instanceof MissingWorkspaceDependencyError) {
+        return { success: false, reason: error.message };
+      }
+      throw error;
+    }
 
     await saveBaseVersions(options.pluginId, item.files);
+
+    if (item.uiComponent) {
+      const needed = item.files.some(
+        (file) => file.target === 'packages/ui/package.json'
+      );
+      if (needed && !options.deferUiInstall) {
+        try {
+          await installUiDependencies();
+        } catch {
+          return {
+            success: false,
+            reason:
+              'Component files were written. Run pnpm install --no-frozen-lockfile to finish installing UI dependencies.',
+          };
+        }
+      }
+      return {
+        success: true,
+        pluginName: plugin.name,
+        pluginId: plugin.id,
+        variant,
+        envVars: [],
+        postInstallMessage: 'Import from @kit/ui/plugins/' + plugin.id + '.',
+        codemodOutput: '',
+        needsUiInstall: needed && options.deferUiInstall,
+      };
+    }
 
     codemodVersion = item.codemodVersion;
   }
 
   options.onBeforeCodemod?.();
-  const codemodResult = await runCodemod(variant, options.pluginId, codemodVersion);
+  const codemodResult = await runCodemod(
+    variant,
+    options.pluginId,
+    codemodVersion
+  );
   options.onAfterCodemod?.();
 
   const envVars = getEnvVars(plugin, variant);
