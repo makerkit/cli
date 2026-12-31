@@ -102,6 +102,7 @@ describe('workspace package installation', () => {
       'integration-center',
       'document-builder',
       'global-search',
+      'agentic',
       'approvals',
       'custom-dashboard',
       'money-input',

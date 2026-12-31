@@ -53,6 +53,11 @@ const components: [id: string, name: string, description: string][] = [
     'Search across records and run actions from the keyboard',
   ],
   [
+    'agentic',
+    'AI Agentic',
+    'Compose coding, research and operations experiences with shared controls for agent work',
+  ],
+  [
     'approvals',
     'Approvals',
     'Review proposed changes, record a decision and follow its history',

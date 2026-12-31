@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.2.2 - 2026-12-31
+
+- Add AI Agentic to the bundled catalog for all eight web kits. `makerkit plugins add agentic` installs the shared controls, including follow-up queues, optional questions and scroll shadows, under `@kit/ui/plugins/agentic`. Import the stream model from `@kit/ui/plugins/agentic/model`.
+
 ## 2.2.1 - 2026-12-30
 
 - Add the Internal Tools Kit (`internal-tools`, `makerkit/void-internal-tools-kit`) to `makerkit new` and MCP project creation, with prerequisite checks and `pnpm kit:setup` guidance
