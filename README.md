@@ -130,7 +130,7 @@ Running `plugins add` with no arguments shows a multi-select list of available p
 
 ### MakerKit UI
 
-The bundled catalog includes 23 [MakerKit UI components](https://ui.makerkit.dev/docs) for Next.js and TanStack Start with Supabase, Drizzle or Prisma, plus both Void kits. Run `makerkit plugins list` in your kit to check availability. Each new component lives in `packages/ui/src/plugins/<id>`. The CLI adds the public entry points and runtime dependencies to `packages/ui/package.json` and runs pnpm once for the batch. Your web app keeps its existing `@kit/ui` dependency.
+The bundled catalog includes 24 [MakerKit UI components](https://ui.makerkit.dev/docs) for Next.js and TanStack Start with Supabase, Drizzle or Prisma, plus both Void kits. Run `makerkit plugins list` in your kit to check availability. Each new component lives in `packages/ui/src/plugins/<id>`. The CLI adds the public entry points and runtime dependencies to `packages/ui/package.json` and runs pnpm once for the batch. Your web app keeps its existing `@kit/ui` dependency.
 
 ```ts
 import { KanbanBoard } from '@kit/ui/plugins/kanban';
@@ -144,6 +144,26 @@ Follow the order in the component guide and omit packages already installed. For
 ```sh
 makerkit plugins add editor inbox
 makerkit plugins add data-table properties approvals
+```
+
+[AI Agentic](https://ui.makerkit.dev/docs/agentic) includes the [coding agent](https://ui.makerkit.dev/examples/agentic-coding-agent), [research](https://ui.makerkit.dev/examples/agentic-deep-research), [operations](https://ui.makerkit.dev/examples/agentic-agent-operations) and [trip planner](https://ui.makerkit.dev/examples/agentic-trip-planner) examples. Install the shared controls with one command.
+
+```bash
+makerkit plugins add agentic
+```
+
+Use `AgentQueue` for follow-ups and `AgentQuestion` for choices, custom replies and optional skips. The transcript and queue already show scroll shadows. Use `ScrollShadow` for other scrollable panels and the model entry point for stream handling outside React.
+
+```ts
+import {
+  AgentComposer,
+  AgentQuestion,
+  AgentQueue,
+  AgentTasks,
+  AgentTranscript,
+  ScrollShadow,
+} from '@kit/ui/plugins/agentic';
+import { consumeAgentStream, reduceSession } from '@kit/ui/plugins/agentic/model';
 ```
 
 ### Updating plugins

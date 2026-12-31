@@ -134,6 +134,47 @@ describe('UI components in the host UI library', () => {
     );
     for (const f of next.files) expect(await file(f.target)).toBe(f.content);
   });
+  it('installs the agentic UI and model through one component', async () => {
+    const plugin = (await PluginRegistry.load()).validatePlugin(
+      'agentic',
+      variant
+    );
+    expect(await isInstalled(plugin, variant)).toBe(false);
+    const agentic = item('agentic');
+    const index = agentic.files.find((f) => f.path === 'src/index.ts')!;
+    index.content =
+      "'use client';\nexport * from './queue';\nexport * from './question';\nexport * from './scroll-shadow';";
+    for (const name of ['queue', 'question', 'scroll-shadow']) {
+      agentic.files.push({
+        ...index,
+        path: 'src/' + name + '.tsx',
+        target: 'packages/agentic/src/' + name + '.tsx',
+        content: "export * from '@kit/ui/button';",
+      });
+    }
+    vi.stubGlobal('fetch', async () => Response.json(agentic));
+    await install('agentic');
+    expect(await isInstalled(plugin, variant)).toBe(true);
+    const directory = 'packages/ui/src/plugins/agentic/';
+    expect(await file(directory + 'index.ts')).toBe(
+      index.content.replace("'use client';\n", '')
+    );
+    for (const name of ['queue', 'question', 'scroll-shadow']) {
+      expect(await file(directory + name + '.tsx')).toBe(
+        "export * from '@kit/ui/button';"
+      );
+    }
+    expect((await manifest()).exports).toMatchObject({
+      './plugins/agentic': entry('agentic'),
+      './plugins/agentic/model': './src/plugins/agentic/model.ts',
+    });
+    expect(await file('packages/ui/src/plugins/agentic/README.md')).toContain(
+      '@kit/ui/plugins/agentic/model'
+    );
+    await expect(install('agentic')).rejects.toThrow(
+      /Existing component files/
+    );
+  });
   it('links sibling components through their subpath exports and deduplicates shared changes', async () => {
     await expect(install('inbox')).rejects.toThrow(/editor/);
     await install('editor');
